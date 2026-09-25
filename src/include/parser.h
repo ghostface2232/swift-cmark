@@ -56,6 +56,10 @@ struct cmark_parser {
   /* used when parsing inlines, can be populated by extensions if any are loaded */
   int8_t *skip_chars;
   int8_t *special_chars;
+  /* Whether the parser made a footnote definition or reference: without
+     either, process_footnotes has nothing to do. */
+  bool footnote_definitions;
+  bool footnote_references;
 };
 
 #ifdef __cplusplus

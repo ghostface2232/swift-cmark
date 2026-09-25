@@ -495,24 +495,37 @@ static void process_footnotes(cmark_parser *parser) {
   //   definitions in the order they're seen.
   // * Write out the footnotes at the bottom of the document in index order.
 
+  // Without a definition or a reference there is nothing to number, move or
+  // take away.
+  if (!parser->footnote_definitions && !parser->footnote_references)
+    return;
+
   cmark_map *map = cmark_footnote_map_new(parser->mem);
 
   cmark_iter *iter = cmark_iter_new(parser->root);
   cmark_node *cur;
   cmark_event_type ev_type;
 
+  // A definition is a block: the inlines of a block that holds them are
+  // passed over rather than walked.
   while ((ev_type = cmark_iter_next(iter)) != CMARK_EVENT_DONE) {
     cur = cmark_iter_get_node(iter);
-    if (ev_type == CMARK_EVENT_EXIT && cur->type == CMARK_NODE_FOOTNOTE_DEFINITION) {
+    if (ev_type == CMARK_EVENT_ENTER && cur->first_child &&
+        (cur->first_child->type & CMARK_NODE_TYPE_MASK) == CMARK_NODE_TYPE_INLINE) {
+      cmark_iter_reset(iter, cur, CMARK_EVENT_EXIT);
+    } else if (ev_type == CMARK_EVENT_EXIT && cur->type == CMARK_NODE_FOOTNOTE_DEFINITION) {
       cmark_footnote_create(map, cur);
     }
   }
 
   cmark_iter_free(iter);
-  iter = cmark_iter_new(parser->root);
+
+  // References are walked to only where the inline parser made one; without
+  // one, every definition is unreferenced and taken away below.
+  iter = parser->footnote_references ? cmark_iter_new(parser->root) : NULL;
   unsigned int ix = 0;
 
-  while ((ev_type = cmark_iter_next(iter)) != CMARK_EVENT_DONE) {
+  while (iter && (ev_type = cmark_iter_next(iter)) != CMARK_EVENT_DONE) {
     cur = cmark_iter_get_node(iter);
     if (ev_type == CMARK_EVENT_EXIT && cur->type == CMARK_NODE_FOOTNOTE_REFERENCE) {
       cmark_footnote *footnote = (cmark_footnote *)cmark_map_lookup(map, &cur->as.literal);
@@ -553,7 +566,8 @@ static void process_footnotes(cmark_parser *parser) {
     }
   }
 
-  cmark_iter_free(iter);
+  if (iter)
+    cmark_iter_free(iter);
 
   if (map->sorted) {
     qsort(map->sorted, map->size, sizeof(cmark_map_entry *), sort_footnote_by_ix);
@@ -1260,6 +1274,7 @@ static void open_new_blocks(cmark_parser *parser, cmark_node **container,
 
       S_advance_offset(parser, input, parser->first_nonspace + matched - parser->offset, false);
       *container = add_child(parser, *container, CMARK_NODE_FOOTNOTE_DEFINITION, parser->first_nonspace + matched + 1);
+      parser->footnote_definitions = true;
       (*container)->as.literal = c;
 
       (*container)->internal_offset = matched;
