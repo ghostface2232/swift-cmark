@@ -321,6 +321,11 @@ static bool validate_protocol(const char protocol[], uint8_t *data, size_t rewin
 }
 
 static void postprocess_text(cmark_parser *parser, cmark_node *text) {
+  // Only an address with an '@' is linked here; a text node without one is
+  // left as it is, rather than copied into a buffer of its own.
+  if (!text->as.literal.len || !memchr(text->as.literal.data, '@', text->as.literal.len))
+    return;
+
   size_t start = 0;
   size_t offset = 0;
   // `text` is going to be split into a list of nodes containing shorter segments
