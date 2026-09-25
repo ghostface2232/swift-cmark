@@ -472,7 +472,9 @@ static cmark_node *postprocess(cmark_syntax_extension *ext, cmark_parser *parser
   cmark_node *node;
   bool in_link = false;
 
-  cmark_consolidate_text_nodes(root);
+  // cmark_parser_finish consolidated the text nodes just before the
+  // extensions' postprocessing, and no other extension here splits them:
+  // consolidating again walked the whole tree once more.
   iter = cmark_iter_new(root);
 
   while ((ev = cmark_iter_next(iter)) != CMARK_EVENT_DONE) {
