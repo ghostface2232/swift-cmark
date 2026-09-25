@@ -1084,6 +1084,37 @@ static void source_pos(test_batch_runner *runner) {
 
 static void source_pos_inlines(test_batch_runner *runner) {
   {
+    // The line after a backslash hard line break is the next line, its
+    // columns counted from its start, as after any other line break.
+    static const char markdown[] =
+      "*a*\\\n"
+      "*b*\\\r\n"
+      "*c*\n";
+
+    cmark_node *doc = cmark_parse_document(markdown, sizeof(markdown) - 1, CMARK_OPT_DEFAULT);
+    char *xml = cmark_render_xml(doc, CMARK_OPT_DEFAULT | CMARK_OPT_SOURCEPOS);
+    STR_EQ(runner, xml, "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+                        "<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n"
+                        "<document sourcepos=\"1:1-3:3\" xmlns=\"http://commonmark.org/xml/1.0\">\n"
+                        "  <paragraph sourcepos=\"1:1-3:3\">\n"
+                        "    <emph sourcepos=\"1:1-1:3\">\n"
+                        "      <text sourcepos=\"1:2-1:2\" xml:space=\"preserve\">a</text>\n"
+                        "    </emph>\n"
+                        "    <linebreak />\n"
+                        "    <emph sourcepos=\"2:1-2:3\">\n"
+                        "      <text sourcepos=\"2:2-2:2\" xml:space=\"preserve\">b</text>\n"
+                        "    </emph>\n"
+                        "    <linebreak />\n"
+                        "    <emph sourcepos=\"3:1-3:3\">\n"
+                        "      <text sourcepos=\"3:2-3:2\" xml:space=\"preserve\">c</text>\n"
+                        "    </emph>\n"
+                        "  </paragraph>\n"
+                        "</document>\n",
+                        "sourcepos after a backslash hard line break");
+    free(xml);
+    cmark_node_free(doc);
+  }
+  {
     static const char markdown[] =
       "*first*\n"
       "second\n"

@@ -853,6 +853,11 @@ static cmark_node *handle_backslash(cmark_parser *parser, subject *subj) {
     advance(subj);
     return make_str(subj, subj->pos - 2, subj->pos - 1, cmark_chunk_dup(&subj->input, subj->pos - 1, 1));
   } else if (!is_eof(subj) && skip_line_end(subj)) {
+    // The line ends here, as it does at a newline (handle_newline): what
+    // follows is on the next line, its columns counted from that line's start.
+    ++subj->line;
+    subj->column_offset = -subj->pos;
+    skip_spaces(subj);
     return make_linebreak(subj->mem);
   } else {
     return make_str(subj, subj->pos - 1, subj->pos - 1, cmark_chunk_literal("\\"));
