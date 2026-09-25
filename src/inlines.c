@@ -309,10 +309,16 @@ static void adjust_subj_node_newlines(subject *subj, cmark_node *node, int match
   int since_newline;
   int newlines = count_newlines(subj, subj->pos - matchlen - extra, matchlen, &since_newline);
   if (newlines) {
+    // The node's end column was counted from the line it starts on; it moves
+    // with the columns of its last line, which keeps the block offset every
+    // other node's column has and counts the node's last character. Set to
+    // `since_newline` it had neither: a code span over two lines in a block
+    // quote ended two columns early, and inline HTML one short of its `>`.
+    int column_offset = subj->column_offset;
     subj->line += newlines;
     node->end_line += newlines;
-    node->end_column = since_newline;
     subj->column_offset = -subj->pos + since_newline + extra;
+    node->end_column += subj->column_offset - column_offset;
   }
 }
 
