@@ -828,6 +828,14 @@ char *cmark_render_latex_with_mem(cmark_node *root, int options, int width, cmar
  */
 #define CMARK_OPT_TABLE_ROWSPAN_DITTO (1 << 21)
 
+/** Decide whether a run of `*` or `~` delimiters is left- or right-flanking by the CJK-friendly
+ * amendment to CommonMark (https://github.com/tats-u/markdown-cjk-friendly, specification.md):
+ * punctuation beside a CJK character does not keep a run from opening or closing, so
+ * `**"인용"**을` is strong. A `_` run is decided as without it, but for a variation selector that
+ * stands with the punctuation before it.
+ */
+#define CMARK_OPT_CJK_FRIENDLY_EMPHASIS (1 << 22)
+
 /**
  * ## Version information
  */
@@ -847,11 +855,13 @@ int cmark_version(void);
 /** Whether a run of `c` delimiters (`*`, `_` or `~`) between the characters `before` and `after`
  * can open and close emphasis or strikethrough, as the inline parser decides it under `options`:
  * 1 when it can open, 2 when it can close, or both. The beginning and the end of the line are passed
- * as 10. Code that reads the text without parsing it (a bound on how deep inlines nest) asks this
- * rather than restating the rule.
+ * as 10. `before_base` is the character before `before` when `before` is a variation selector
+ * (U+FE00 to U+FE0E), which CMARK_OPT_CJK_FRIENDLY_EMPHASIS reads with it, and `before` otherwise.
+ * Code that reads the text without parsing it (a bound on how deep inlines nest) asks this rather
+ * than restating the rule.
  */
 CMARK_GFM_EXPORT
-int cmark_delimiter_run_flanking(unsigned char c, int32_t before, int32_t after, int options);
+int cmark_delimiter_run_flanking(unsigned char c, int32_t before_base, int32_t before, int32_t after, int options);
 
 /** The library version string for runtime checks. Also available as
  * macro CMARK_VERSION_STRING for compile time checks.
