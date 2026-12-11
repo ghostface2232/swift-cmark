@@ -430,6 +430,28 @@ static cmark_node *handle_backticks(subject *subj, int options) {
 }
 
 
+// Left- and right-flanking of a delimiter run between `before` and `after`, and whether the
+// character before is punctuation.
+static void flanking(int32_t before, int32_t after, bool *left, bool *right, bool *punct_before) {
+  bool space_before = cmark_utf8proc_is_space(before), space_after = cmark_utf8proc_is_space(after);
+  bool punct_after = cmark_utf8proc_is_punctuation(after);
+  *punct_before = cmark_utf8proc_is_punctuation(before);
+  *left = !space_after && (!punct_after || space_before || *punct_before);
+  *right = !space_before && (!*punct_before || space_after || punct_after);
+}
+
+int cmark_delimiter_run_flanking(unsigned char c, int32_t before, int32_t after, int options) {
+  bool left, right, punct_before;
+  (void)options;
+  flanking(before, after, &left, &right, &punct_before);
+  bool can_open = left, can_close = right;
+  if (c == '_') {
+    can_open = left && (!right || punct_before);
+    can_close = right && (!left || cmark_utf8proc_is_punctuation(after));
+  }
+  return (can_open ? 1 : 0) | (can_close ? 2 : 0);
+}
+
 // Scan ***, **, or * and return number scanned, or 0.
 // Advances position.
 static int scan_delims(cmark_parser *parser, subject *subj, unsigned char c,
@@ -439,7 +461,7 @@ static int scan_delims(cmark_parser *parser, subject *subj, unsigned char c,
   int32_t after_char = 0;
   int32_t before_char = 0;
   int len;
-  bool left_flanking, right_flanking;
+  bool left_flanking, right_flanking, punct_before;
 
   if (subj->pos == 0) {
     before_char = 10;
@@ -482,17 +504,12 @@ static int scan_delims(cmark_parser *parser, subject *subj, unsigned char c,
     }
   }
 
-  left_flanking = numdelims > 0 && !cmark_utf8proc_is_space(after_char) &&
-                  (!cmark_utf8proc_is_punctuation(after_char) ||
-                   cmark_utf8proc_is_space(before_char) ||
-                   cmark_utf8proc_is_punctuation(before_char));
-  right_flanking = numdelims > 0 && !cmark_utf8proc_is_space(before_char) &&
-                   (!cmark_utf8proc_is_punctuation(before_char) ||
-                    cmark_utf8proc_is_space(after_char) ||
-                    cmark_utf8proc_is_punctuation(after_char));
+  flanking(before_char, after_char, &left_flanking, &right_flanking, &punct_before);
+  left_flanking = left_flanking && numdelims > 0;
+  right_flanking = right_flanking && numdelims > 0;
   if (c == '_') {
     *can_open = left_flanking &&
-                (!right_flanking || cmark_utf8proc_is_punctuation(before_char));
+                (!right_flanking || punct_before);
     *can_close = right_flanking &&
                  (!left_flanking || cmark_utf8proc_is_punctuation(after_char));
   } else if (c == '\'' || c == '"') {
@@ -1921,7 +1938,7 @@ int cmark_inline_parser_scan_delimiters(cmark_inline_parser *parser,
   int32_t after_char = 0;
   int32_t before_char = 0;
   int len;
-  bool space_before, space_after;
+  bool left, right, punct;
 
   if (parser->pos == 0) {
     before_char = 10;
@@ -1949,15 +1966,11 @@ int cmark_inline_parser_scan_delimiters(cmark_inline_parser *parser,
     after_char = 10;
   }
 
-  *punct_before = cmark_utf8proc_is_punctuation(before_char);
+  flanking(before_char, after_char, &left, &right, &punct);
+  *punct_before = punct;
   *punct_after = cmark_utf8proc_is_punctuation(after_char);
-  space_before = cmark_utf8proc_is_space(before_char) != 0;
-  space_after = cmark_utf8proc_is_space(after_char) != 0;
-
-  *left_flanking = numdelims > 0 && !cmark_utf8proc_is_space(after_char) &&
-                  !(*punct_after && !space_before && !*punct_before);
-  *right_flanking = numdelims > 0 && !cmark_utf8proc_is_space(before_char) &&
-                  !(*punct_before && !space_after && !*punct_after);
+  *left_flanking = numdelims > 0 && left;
+  *right_flanking = numdelims > 0 && right;
 
   return numdelims;
 }

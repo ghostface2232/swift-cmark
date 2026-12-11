@@ -844,6 +844,15 @@ char *cmark_render_latex_with_mem(cmark_node *root, int options, int width, cmar
 CMARK_GFM_EXPORT
 int cmark_version(void);
 
+/** Whether a run of `c` delimiters (`*`, `_` or `~`) between the characters `before` and `after`
+ * can open and close emphasis or strikethrough, as the inline parser decides it under `options`:
+ * 1 when it can open, 2 when it can close, or both. The beginning and the end of the line are passed
+ * as 10. Code that reads the text without parsing it (a bound on how deep inlines nest) asks this
+ * rather than restating the rule.
+ */
+CMARK_GFM_EXPORT
+int cmark_delimiter_run_flanking(unsigned char c, int32_t before, int32_t after, int options);
+
 /** The library version string for runtime checks. Also available as
  * macro CMARK_VERSION_STRING for compile time checks.
  */
