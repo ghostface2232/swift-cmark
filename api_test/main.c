@@ -1527,6 +1527,20 @@ static void text_runs_sourcepos(test_batch_runner *runner) {
   cmark_parser_free(parser);
 }
 
+// Whether the characters beside a `*` run are punctuation decides whether it
+// opens or closes. A Hangul syllable is not punctuation; U+00A1, the first
+// that is past ASCII, is.
+static void punctuation_beside_delimiters(test_batch_runner *runner) {
+  test_md_to_html(runner, "\xEA\xB0\x80*\"\xEB\x82\x98\"*\xEB\x8B\xA4",
+                  "<p>\xEA\xB0\x80*&quot;\xEB\x82\x98&quot;*\xEB\x8B\xA4</p>\n",
+                  "a Hangul syllable beside a run is not punctuation");
+  test_md_to_html(runner, "\xC2\xA1*\"x\"*\xC2\xA1",
+                  "<p>\xC2\xA1<em>&quot;x&quot;</em>\xC2\xA1</p>\n",
+                  "an inverted exclamation mark beside a run is punctuation");
+  test_md_to_html(runner, "~*\"x\"*~", "<p>~<em>&quot;x&quot;</em>~</p>\n",
+                  "an ASCII tilde beside a run is punctuation");
+}
+
 static void compare_table_spans_html(test_batch_runner *runner, const char *markdown, bool use_ditto,
                                      const char *expected_html, const char *msg) {
   int options = CMARK_OPT_TABLE_SPANS;
@@ -1719,6 +1733,7 @@ int main() {
   parser_interrupt(runner);
   strikethrough_multiline_sourcepos(runner);
   text_runs_sourcepos(runner);
+  punctuation_beside_delimiters(runner);
   table_spans(runner);
 
   test_print_summary(runner);

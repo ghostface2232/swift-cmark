@@ -254,6 +254,12 @@ int cmark_utf8proc_is_space(int32_t uc) {
 
 // matches anything in the P[cdefios] classes.
 int cmark_utf8proc_is_punctuation(int32_t uc) {
+  // Most text is ASCII or Hangul. Nothing from 128 to 160 is punctuation, and
+  // no Hangul syllable is: answered before the list below.
+  if (uc < 161)
+    return uc < 128 && cmark_ispunct((char)uc);
+  if (uc >= 0xAC00 && uc <= 0xD7A3)
+    return 0;
   return (
       (uc < 128 && cmark_ispunct((char)uc)) || uc == 161 || uc == 167 ||
       uc == 171 || uc == 182 || uc == 183 || uc == 187 || uc == 191 ||
