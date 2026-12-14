@@ -1490,6 +1490,43 @@ static void strikethrough_multiline_sourcepos(test_batch_runner *runner) {
   cmark_parser_free(parser);
 }
 
+// Text is joined while the inlines are parsed, around what stays a node of its
+// own: delimiters, an escape, a code span's unmatched backticks, characters
+// the autolink extension looks at. The tree is the one joining after the
+// parse gave, with the same source positions.
+static void text_runs_sourcepos(test_batch_runner *runner) {
+  static const char markdown[] =
+    "snake_case a_b\\*c_d ``e *f*g h!i ^j [k\n"
+    "we went: w*x*w\n";
+
+  cmark_parser *parser = cmark_parser_new(CMARK_OPT_DEFAULT);
+  cmark_parser_attach_syntax_extension(parser, cmark_find_syntax_extension("autolink"));
+  cmark_parser_feed(parser, markdown, sizeof(markdown) - 1);
+  cmark_node *doc = cmark_parser_finish(parser);
+  char *xml = cmark_render_xml(doc, CMARK_OPT_DEFAULT | CMARK_OPT_SOURCEPOS);
+  STR_EQ(runner, xml, "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+         "<!DOCTYPE document SYSTEM \"CommonMark.dtd\">\n"
+         "<document sourcepos=\"1:1-2:14\" xmlns=\"http://commonmark.org/xml/1.0\">\n"
+         "  <paragraph sourcepos=\"1:1-2:14\">\n"
+         "    <text sourcepos=\"1:1-1:24\" xml:space=\"preserve\">snake_case a_b*c_d ``e </text>\n"
+         "    <emph sourcepos=\"1:25-1:27\">\n"
+         "      <text sourcepos=\"1:26-1:26\" xml:space=\"preserve\">f</text>\n"
+         "    </emph>\n"
+         "    <text sourcepos=\"1:28-1:38\" xml:space=\"preserve\">g h!i ^j [k</text>\n"
+         "    <softbreak />\n"
+         "    <text sourcepos=\"2:1-2:10\" xml:space=\"preserve\">we went: w</text>\n"
+         "    <emph sourcepos=\"2:11-2:13\">\n"
+         "      <text sourcepos=\"2:12-2:12\" xml:space=\"preserve\">x</text>\n"
+         "    </emph>\n"
+         "    <text sourcepos=\"2:14-2:14\" xml:space=\"preserve\">w</text>\n"
+         "  </paragraph>\n"
+         "</document>\n",
+         "text runs joined while parsed keep their source positions");
+  free(xml);
+  cmark_node_free(doc);
+  cmark_parser_free(parser);
+}
+
 static void compare_table_spans_html(test_batch_runner *runner, const char *markdown, bool use_ditto,
                                      const char *expected_html, const char *msg) {
   int options = CMARK_OPT_TABLE_SPANS;
@@ -1681,6 +1718,7 @@ int main() {
   verify_custom_attributes_node_with_footnote(runner);
   parser_interrupt(runner);
   strikethrough_multiline_sourcepos(runner);
+  text_runs_sourcepos(runner);
   table_spans(runner);
 
   test_print_summary(runner);

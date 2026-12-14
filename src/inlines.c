@@ -148,6 +148,33 @@ static void append_child(cmark_node *node, cmark_node *child) {
   }
 }
 
+// Joins text the parser has just made to the text node at the end of parent,
+// and frees it, when both are views of adjacent input: the node is extended
+// over it, as cmark_consolidate_text_nodes would join them once the inlines
+// are parsed, without a node or a copy for each piece in between. The text of
+// a delimiter or a bracket stays a node of its own, for the stacks to find; a
+// delimiter's or bracket's text is the newest on its stack for as long as it
+// is parent's last child.
+static bool extend_text(subject *subj, cmark_node *parent, cmark_node *text) {
+  cmark_node *last = parent->last_child;
+
+  if (last == NULL || last->type != CMARK_NODE_TEXT || text->type != CMARK_NODE_TEXT ||
+      last->as.literal.alloc || text->as.literal.alloc || last->as.literal.data == NULL ||
+      last->as.literal.data + last->as.literal.len != text->as.literal.data)
+    return false;
+  if (subj->last_delim != NULL &&
+      (subj->last_delim->inl_text == last || subj->last_delim->inl_text == text))
+    return false;
+  if (subj->last_bracket != NULL &&
+      (subj->last_bracket->inl_text == last || subj->last_bracket->inl_text == text))
+    return false;
+
+  last->as.literal.len += text->as.literal.len;
+  last->end_column = text->end_column;
+  cmark_node_free(text);
+  return true;
+}
+
 // Duplicate a chunk by creating a copy of the buffer not by reusing the
 // buffer like cmark_chunk_dup does.
 static cmark_chunk chunk_clone(cmark_mem *mem, cmark_chunk *src) {
@@ -1684,6 +1711,7 @@ static int parse_inline(cmark_parser *parser, subject *subj, cmark_node *parent,
   unsigned char c;
   bufsize_t startpos, endpos;
   bufsize_t initpos = subj->pos;
+  bool by_extension = false;
   c = peek_char(subj);
   if (c == 0) {
     return 0;
@@ -1752,8 +1780,10 @@ static int parse_inline(cmark_parser *parser, subject *subj, cmark_node *parent,
   }
 
   if (subj->pos == initpos) {
-    if (!new_inl)
+    if (!new_inl) {
       new_inl = try_extensions(parser, parent, c, subj);
+      by_extension = new_inl != NULL;
+    }
 
     if (!new_inl) {
       endpos = subject_find_special_char(parser, subj, options);
@@ -1775,7 +1805,8 @@ static int parse_inline(cmark_parser *parser, subject *subj, cmark_node *parent,
     }
   }
 
-  if (new_inl != NULL) {
+  // An extension may keep the node it made, so only the parser's own is freed.
+  if (new_inl != NULL && (by_extension || !extend_text(subj, parent, new_inl))) {
     append_child(parent, new_inl);
   }
 
