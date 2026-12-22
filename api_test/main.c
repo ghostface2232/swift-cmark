@@ -1701,6 +1701,18 @@ static void cjk_friendly_extensions(test_batch_runner *runner) {
     {"3~4시, 5~6시", "3~4시, 5~6시"},
     {"월~금, 토~일", "월~금, 토~일"},
     {"~취소~, ~~3~4시~~은", "<del>취소</del>, <del>3~4시</del>은"},
+    // A bare address ends where the text after it starts.
+    {"https://a.com을", "<a href=\"https://a.com\">https://a.com</a>을"},
+    {"www.a.com에서", "<a href=\"http://www.a.com\">www.a.com</a>에서"},
+    {"https://a.com:8080에서", "<a href=\"https://a.com:8080\">https://a.com:8080</a>에서"},
+    {"(https://a.com/x)을", "(<a href=\"https://a.com/x\">https://a.com/x</a>)을"},
+    {"**https://a.com/x**은", "<strong><a href=\"https://a.com/x\">https://a.com/x</a></strong>은"},
+    {"「https://a.com/x」", "「<a href=\"https://a.com/x\">https://a.com/x</a>」"},
+    {"https://a.com。https://b.com、", "<a href=\"https://a.com\">https://a.com</a>。<a href=\"https://b.com\">https://b.com</a>、"},
+    // The address's own characters.
+    {"https://ko.wikipedia.org/wiki/한글,책_(영화)", "<a href=\"https://ko.wikipedia.org/wiki/%ED%95%9C%EA%B8%80,%EC%B1%85_(%EC%98%81%ED%99%94)\">https://ko.wikipedia.org/wiki/한글,책_(영화)</a>"},
+    {"https://한글.kr", "<a href=\"https://%ED%95%9C%EA%B8%80.kr\">https://한글.kr</a>"},
+    {"https://a.org/《책》", "<a href=\"https://a.org/%E3%80%8A%EC%B1%85%E3%80%8B\">https://a.org/《책》</a>"},
   };
 
   for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {

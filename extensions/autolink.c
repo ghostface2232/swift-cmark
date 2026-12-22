@@ -37,6 +37,72 @@ static int sd_autolink_issafe(const uint8_t *link, size_t link_len) {
   return 0;
 }
 
+static int is_hangul_syllable(int32_t ch) {
+  return ch >= 0xAC00 && ch <= 0xD7A3;
+}
+
+/* Where the bare address at `data`, from its `www.` or its `://`, ends: at a space or a `<`, or, in
+ * CJK-friendly text, where the text written straight after it starts, as Korean, Japanese and Chinese
+ * write it without a space (`https://a.com을`, `「https://a.com」`). A space `check_domain` took, up to
+ * `domain_end`, is the address's. That text starts
+ *  - at an ideographic comma or full stop, and at a CJK bracket that closes none of its own or, before
+ *    its path, opens one;
+ *  - at a Hangul syllable, a particle, after a `)` that closes none of its own, a quotation mark or a
+ *    `*`, and before its path also after a `!`, a `,`, a domain's last letter or a port.
+ * Hangul anywhere else is the address's own: `https://ko.wikipedia.org/wiki/한글`, `https://한글.kr`.
+ */
+static size_t address_end(const uint8_t *data, size_t domain_end, size_t size, int cjk_friendly) {
+  size_t i = size > 2 && data[0] == ':' ? 3 : 0;
+  int in_domain = 1, dots = 0, port = 0, parens = 0, brackets = 0;
+
+  while (i < size) {
+    const uint8_t c = data[i];
+
+    if (i >= domain_end && (cmark_isspace(c) || c == '<'))
+      return i;
+    if (c < 0x80 || !cjk_friendly) {
+      if (c == '/' || c == '?' || c == '#')
+        in_domain = port = 0;
+      else if (c == '.')
+        dots = 1;
+      else if (c == ':')
+        port = in_domain;
+      else if (c == '(')
+        parens++;
+      else if (c == ')')
+        parens--;
+      i++;
+      continue;
+    }
+
+    int32_t ch;
+    int len = cmark_utf8proc_iterate(data + i, (bufsize_t)(size - i), &ch);
+    if (len < 0) {
+      i++;
+      continue;
+    }
+
+    if (ch == 0x3001 || ch == 0x3002)
+      return i;
+    if (ch >= 0x3008 && ch <= 0x3011) {
+      /* The opening ones are even. */
+      if (ch % 2 == 0 ? in_domain : brackets == 0)
+        return i;
+      brackets += ch % 2 == 0 ? 1 : -1;
+    } else if (is_hangul_syllable(ch) && i > 0) {
+      const uint8_t before = data[i - 1];
+      if ((before == ')' && parens < 0) || before == '"' || before == '\'' || before == '*')
+        return i;
+      if (in_domain && (before == '!' || before == ',' || (dots && cmark_isalpha(before)) ||
+                        (port && cmark_isdigit(before))))
+        return i;
+    }
+    i += len;
+  }
+
+  return size;
+}
+
 static size_t autolink_delim(uint8_t *data, size_t link_end) {
   size_t i;
   size_t closing = 0;
@@ -189,10 +255,7 @@ static cmark_node *www_match(cmark_parser *parser, cmark_node *parent,
   if (link_end == 0)
     return NULL;
 
-  while (link_end < size && !cmark_isspace(data[link_end]) && data[link_end] != '<')
-    link_end++;
-
-  link_end = autolink_delim(data, link_end);
+  link_end = autolink_delim(data, address_end(data, link_end, size, (parser->options & CMARK_OPT_CJK_FRIENDLY_EMPHASIS) != 0));
 
   if (link_end == 0)
     return NULL;
@@ -249,10 +312,7 @@ static cmark_node *url_match(cmark_parser *parser, cmark_node *parent,
     return 0;
 
   link_end += domain_len;
-  while (link_end < size && !cmark_isspace(data[link_end]) && data[link_end] != '<')
-    link_end++;
-
-  link_end = autolink_delim(data, link_end);
+  link_end = autolink_delim(data, address_end(data, link_end, size, (parser->options & CMARK_OPT_CJK_FRIENDLY_EMPHASIS) != 0));
 
   if (link_end == 0)
     return NULL;

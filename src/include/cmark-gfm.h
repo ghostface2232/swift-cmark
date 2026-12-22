@@ -834,8 +834,9 @@ char *cmark_render_latex_with_mem(cmark_node *root, int options, int width, cmar
  * `**"인용"**을` is strong. A `_` run is decided as without it, but for a variation selector that
  * stands with the punctuation before it.
  *
- * A single `~` opens and closes strikethrough only as `_` does emphasis, so `3~4시, 5~6시` are two
- * ranges.
+ * The extensions read two more things as this text is written, with no space where a word ends: a
+ * single `~` opens and closes strikethrough only as `_` does emphasis, so `3~4시, 5~6시` are two
+ * ranges, and a bare address ends where the text after it starts, so `https://a.com을` links `a.com`.
  */
 #define CMARK_OPT_CJK_FRIENDLY_EMPHASIS (1 << 22)
 
