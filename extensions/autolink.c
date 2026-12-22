@@ -41,6 +41,17 @@ static int is_hangul_syllable(int32_t ch) {
   return ch >= 0xAC00 && ch <= 0xD7A3;
 }
 
+/* Whether the Hangul at `i` ends a label of a domain that started in Latin letters: a `.` and a letter
+ * follow it (`www.lg전자.com`). After a particle no domain goes on (`a.com입니다.그리고`, `a.com과b.com`). */
+static int hangul_ends_label(const uint8_t *data, size_t i, size_t size) {
+  int32_t ch;
+  int len;
+
+  while (i < size && (len = cmark_utf8proc_iterate(data + i, (bufsize_t)(size - i), &ch)) > 0 && is_hangul_syllable(ch))
+    i += len;
+  return i + 1 < size && data[i] == '.' && cmark_isalpha(data[i + 1]);
+}
+
 /* Where the bare address at `data`, from its `www.` or its `://`, ends: at a space or a `<`, or, in
  * CJK-friendly text, where the text written straight after it starts, as Korean, Japanese and Chinese
  * write it without a space (`https://a.com을`, `「https://a.com」`). A space `check_domain` took, up to
@@ -49,7 +60,8 @@ static int is_hangul_syllable(int32_t ch) {
  *    its path, opens one;
  *  - at a Hangul syllable, a particle, after a `)` that closes none of its own, a quotation mark or a
  *    `*`, and before its path also after a `!`, a `,`, a domain's last letter or a port.
- * Hangul anywhere else is the address's own: `https://ko.wikipedia.org/wiki/한글`, `https://한글.kr`.
+ * Hangul anywhere else is the address's own: `https://ko.wikipedia.org/wiki/한글`, `https://한글.kr`,
+ * `https://www.lg전자.com`.
  */
 static size_t address_end(const uint8_t *data, size_t domain_end, size_t size, int cjk_friendly) {
   size_t i = size > 2 && data[0] == ':' ? 3 : 0;
@@ -93,7 +105,7 @@ static size_t address_end(const uint8_t *data, size_t domain_end, size_t size, i
       const uint8_t before = data[i - 1];
       if ((before == ')' && parens < 0) || before == '"' || before == '\'' || before == '*')
         return i;
-      if (in_domain && (before == '!' || before == ',' || (dots && cmark_isalpha(before)) ||
+      if (in_domain && (before == '!' || before == ',' || (dots && cmark_isalpha(before) && !hangul_ends_label(data, i, size)) ||
                         (port && cmark_isdigit(before))))
         return i;
     }

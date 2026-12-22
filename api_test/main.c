@@ -1712,6 +1712,9 @@ static void cjk_friendly_extensions(test_batch_runner *runner) {
     // The address's own characters.
     {"https://ko.wikipedia.org/wiki/한글,책_(영화)", "<a href=\"https://ko.wikipedia.org/wiki/%ED%95%9C%EA%B8%80,%EC%B1%85_(%EC%98%81%ED%99%94)\">https://ko.wikipedia.org/wiki/한글,책_(영화)</a>"},
     {"https://한글.kr", "<a href=\"https://%ED%95%9C%EA%B8%80.kr\">https://한글.kr</a>"},
+    {"www.sk텔레콤.co.kr에서", "<a href=\"http://www.sk%ED%85%94%EB%A0%88%EC%BD%A4.co.kr\">www.sk텔레콤.co.kr</a>에서"},
+    {"https://a.com입니다.그리고", "<a href=\"https://a.com\">https://a.com</a>입니다.그리고"},
+    {"https://a.com과b.com", "<a href=\"https://a.com\">https://a.com</a>과b.com"},
     {"https://a.org/《책》", "<a href=\"https://a.org/%E3%80%8A%EC%B1%85%E3%80%8B\">https://a.org/《책》</a>"},
   };
 
