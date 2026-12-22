@@ -1701,6 +1701,16 @@ static void cjk_friendly_extensions(test_batch_runner *runner) {
     {"3~4시, 5~6시", "3~4시, 5~6시"},
     {"월~금, 토~일", "월~금, 토~일"},
     {"~취소~, ~~3~4시~~은", "<del>취소</del>, <del>3~4시</del>은"},
+    // It closes before a particle what opened with no space since.
+    {"~내일~은 ~今日~は", "<del>내일</del>은 <del>今日</del>は"},
+    {"(~내일~은) **~a~을**", "(<del>내일</del>은) <strong><del>a</del>을</strong>"},
+    {"~**내일**~은", "<del><strong>내일</strong></del>은"},
+    {"~가~나~은", "<del>가</del>나~은"},
+    {"~가\\~나~은", "<del>가~나</del>은"},
+    {"~10시, 월~금 ~10시\n월~금", "~10시, 월~금 ~10시\n월~금"},
+    {"~3월~5월, H~2~O, x~가~나", "~3월~5월, H~2~O, x~가~나"},
+    {"\\~내일~은 `~`내일~은 ~~내일~은", "~내일~은 <code>~</code>내일~은 ~~내일~은"},
+    {"~[가~은](/u)", "~<a href=\"/u\">가~은</a>"},
     // A bare address ends where the text after it starts.
     {"https://a.com을", "<a href=\"https://a.com\">https://a.com</a>을"},
     {"www.a.com에서", "<a href=\"http://www.a.com\">www.a.com</a>에서"},

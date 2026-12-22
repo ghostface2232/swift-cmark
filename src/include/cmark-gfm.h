@@ -836,7 +836,8 @@ char *cmark_render_latex_with_mem(cmark_node *root, int options, int width, cmar
  *
  * The extensions read two more things as this text is written, with no space where a word ends: a
  * single `~` opens and closes strikethrough only as `_` does emphasis, so `3~4시, 5~6시` are two
- * ranges, and a bare address ends where the text after it starts, so `https://a.com을` links `a.com`.
+ * ranges, or closes before a Korean, Japanese or Chinese letter what opened with no space since, so
+ * `~내일~은` is struck through; and a bare address ends where the text after it starts, so `https://a.com을` links `a.com`.
  */
 #define CMARK_OPT_CJK_FRIENDLY_EMPHASIS (1 << 22)
 
@@ -861,6 +862,7 @@ int cmark_version(void);
  * 1 when it can open, 2 when it can close, or both. The beginning and the end of the line are passed
  * as 10. `before_base` is the character before `before` when `before` is a variation selector
  * (U+FE00 to U+FE0E), which CMARK_OPT_CJK_FRIENDLY_EMPHASIS reads with it, and `before` otherwise.
+ * A lone `~` that closes only for what opened before it (`~내일~은`) is answered as text.
  * Code that reads the text without parsing it (a bound on how deep inlines nest) asks this rather
  * than restating the rule.
  */

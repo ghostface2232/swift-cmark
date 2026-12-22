@@ -3,8 +3,46 @@
 #include "strikethrough.h"
 #include <parser.h>
 #include <render.h>
+#include <utf8.h>
 
 cmark_node_type CMARK_NODE_STRIKETHROUGH;
+
+/* Hangul, kana and Han: what Korean, Japanese and Chinese write straight after a word. */
+static int is_cjk_letter(int32_t ch) {
+  return (ch >= 0xac00 && ch <= 0xd7a3) || (ch >= 0x3041 && ch <= 0x30ff) || (ch >= 0x3400 && ch <= 0x9fff) ||
+         (ch >= 0x20000 && ch <= 0x3ffff);
+}
+
+/* Whether the lone `~` before `end`, inside a word, closes the one before it, for a particle written
+ * against what is struck through: `~내일~은`. The one before must open, with no space since, or a range
+ * after an `until` would be taken for it: `~10시, 월~금`. The text is read back to the nearest `~` that
+ * no backslash escapes, and the delimiters no further, so a line of them is read once. */
+static int closes_before_particle(cmark_inline_parser *inline_parser, bufsize_t end) {
+  cmark_chunk *text = cmark_inline_parser_get_chunk(inline_parser);
+  delimiter *delim;
+  int32_t ch;
+  bufsize_t start = end - 1, at, slash;
+
+  if (cmark_utf8proc_iterate(text->data + end, text->len - end, &ch) <= 0 || !is_cjk_letter(ch))
+    return false;
+  for (;; start = at) {
+    at = start - 1;
+    while (at > 0 && (text->data[at] & 0xc0) == 0x80)
+      at--;
+    if (at < 0 || cmark_utf8proc_iterate(text->data + at, start - at, &ch) <= 0 || cmark_utf8proc_is_space(ch))
+      return false;
+    if (ch != '~')
+      continue;
+    for (slash = at; slash > 0 && text->data[slash - 1] == '\\'; slash--)
+      ;
+    if ((at - slash) % 2 == 0)
+      break;
+  }
+  delim = cmark_inline_parser_get_last_delimiter(inline_parser);
+  while (delim && delim->position > start)
+    delim = delim->previous;
+  return delim && delim->position == start && delim->delim_char == '~' && delim->length == 1 && delim->can_open;
+}
 
 static cmark_node *match(cmark_syntax_extension *self, cmark_parser *parser,
                          cmark_node *parent, unsigned char character,
@@ -30,10 +68,11 @@ static cmark_node *match(cmark_syntax_extension *self, cmark_parser *parser,
   res->start_column = cmark_inline_parser_get_column(inline_parser) - delims;
 
   /* A lone `~` in Korean and Japanese text is a range far more often than a strikethrough (`3~4시,
-   * 5~6시`): it opens and closes as `_` does, not between two letters or digits. */
+   * 5~6시`): it opens and closes as `_` does, not between two letters or digits, but for a particle. */
   if (delims == 1 && (parser->options & CMARK_OPT_CJK_FRIENDLY_EMPHASIS)) {
     int opens = left_flanking && (!right_flanking || punct_before);
-    right_flanking = right_flanking && (!left_flanking || punct_after);
+    right_flanking = right_flanking && (!left_flanking || punct_after ||
+                                        closes_before_particle(inline_parser, cmark_inline_parser_get_offset(inline_parser)));
     left_flanking = opens;
   }
 
