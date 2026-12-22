@@ -522,12 +522,14 @@ static int32_t base_before(const unsigned char *input, bufsize_t pos, int32_t be
   return base;
 }
 
-int cmark_delimiter_run_flanking(unsigned char c, int32_t before_base, int32_t before, int32_t after, int options) {
-  bool left, right, punct_before;
-  flanking(before_base, before, after, (options & CMARK_OPT_CJK_FRIENDLY_EMPHASIS) != 0, c != '_',
+int cmark_delimiter_run_flanking(unsigned char c, int length, int32_t before_base, int32_t before, int32_t after,
+                                 int options) {
+  bool left, right, punct_before, friendly = (options & CMARK_OPT_CJK_FRIENDLY_EMPHASIS) != 0;
+  flanking(before_base, before, after, friendly, c != '_',
            &left, &right, &punct_before);
   bool can_open = left, can_close = right;
-  if (c == '_') {
+  // The strikethrough extension's rule for a lone `~`.
+  if (c == '_' || (friendly && c == '~' && length == 1)) {
     can_open = left && (!right || punct_before);
     can_close = right && (!left || cmark_utf8proc_is_punctuation(after));
   }
