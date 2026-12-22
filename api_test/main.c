@@ -1715,6 +1715,8 @@ static void cjk_friendly_extensions(test_batch_runner *runner) {
     {"www.sk텔레콤.co.kr에서", "<a href=\"http://www.sk%ED%85%94%EB%A0%88%EC%BD%A4.co.kr\">www.sk텔레콤.co.kr</a>에서"},
     {"https://a.com입니다.그리고", "<a href=\"https://a.com\">https://a.com</a>입니다.그리고"},
     {"https://a.com과b.com", "<a href=\"https://a.com\">https://a.com</a>과b.com"},
+    {"https://a.com/?q='한글'&x=1", "<a href=\"https://a.com/?q=&#x27;%ED%95%9C%EA%B8%80&#x27;&amp;x=1\">https://a.com/?q='한글'&amp;x=1</a>"},
+    {"'https://a.com/'에서", "'<a href=\"https://a.com/\">https://a.com/</a>'에서"},
     {"https://a.org/《책》", "<a href=\"https://a.org/%E3%80%8A%EC%B1%85%E3%80%8B\">https://a.org/《책》</a>"},
   };
 

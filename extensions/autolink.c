@@ -58,10 +58,11 @@ static int hangul_ends_label(const uint8_t *data, size_t i, size_t size) {
  * `domain_end`, is the address's. That text starts
  *  - at an ideographic comma or full stop, and at a CJK bracket that closes none of its own or, before
  *    its path, opens one;
- *  - at a Hangul syllable, a particle, after a `)` that closes none of its own, a quotation mark or a
- *    `*`, and before its path also after a `!`, a `,`, a domain's last letter or a port.
+ *  - at a Hangul syllable, a particle, after a `)` that closes none of its own, a quotation mark no `=`
+ *    stands before, or a `*`, and before its path also after a `!`, a `,`, a domain's last letter or a
+ *    port.
  * Hangul anywhere else is the address's own: `https://ko.wikipedia.org/wiki/한글`, `https://한글.kr`,
- * `https://www.lg전자.com`.
+ * `https://www.lg전자.com`, `https://a.com/?q="한글"`.
  */
 static size_t address_end(const uint8_t *data, size_t domain_end, size_t size, int cjk_friendly) {
   size_t i = size > 2 && data[0] == ':' ? 3 : 0;
@@ -103,7 +104,9 @@ static size_t address_end(const uint8_t *data, size_t domain_end, size_t size, i
       brackets += ch % 2 == 0 ? 1 : -1;
     } else if (is_hangul_syllable(ch) && i > 0) {
       const uint8_t before = data[i - 1];
-      if ((before == ')' && parens < 0) || before == '"' || before == '\'' || before == '*')
+      /* A quotation mark after a `=` opens a value. */
+      const int closes_quote = (before == '"' || before == '\'') && !(i > 1 && data[i - 2] == '=');
+      if ((before == ')' && parens < 0) || closes_quote || before == '*')
         return i;
       if (in_domain && (before == '!' || before == ',' || (dots && cmark_isalpha(before) && !hangul_ends_label(data, i, size)) ||
                         (port && cmark_isdigit(before))))
