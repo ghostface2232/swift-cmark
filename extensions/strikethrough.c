@@ -29,6 +29,14 @@ static cmark_node *match(cmark_syntax_extension *self, cmark_parser *parser,
   res->start_line = res->end_line = cmark_inline_parser_get_line(inline_parser);
   res->start_column = cmark_inline_parser_get_column(inline_parser) - delims;
 
+  /* A lone `~` in Korean and Japanese text is a range far more often than a strikethrough (`3~4시,
+   * 5~6시`): it opens and closes as `_` does, not between two letters or digits. */
+  if (delims == 1 && (parser->options & CMARK_OPT_CJK_FRIENDLY_EMPHASIS)) {
+    int opens = left_flanking && (!right_flanking || punct_before);
+    right_flanking = right_flanking && (!left_flanking || punct_after);
+    left_flanking = opens;
+  }
+
   if ((left_flanking || right_flanking) &&
       (delims == 2 || (!(parser->options & CMARK_OPT_STRIKETHROUGH_DOUBLE_TILDE) && delims == 1))) {
     cmark_inline_parser_push_delimiter(inline_parser, character, left_flanking,

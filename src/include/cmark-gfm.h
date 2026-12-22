@@ -833,6 +833,9 @@ char *cmark_render_latex_with_mem(cmark_node *root, int options, int width, cmar
  * punctuation beside a CJK character does not keep a run from opening or closing, so
  * `**"인용"**을` is strong. A `_` run is decided as without it, but for a variation selector that
  * stands with the punctuation before it.
+ *
+ * A single `~` opens and closes strikethrough only as `_` does emphasis, so `3~4시, 5~6시` are two
+ * ranges.
  */
 #define CMARK_OPT_CJK_FRIENDLY_EMPHASIS (1 << 22)
 

@@ -1695,6 +1695,30 @@ static void table_spans(test_batch_runner *runner) {
   }
 }
 
+static void cjk_friendly_extensions(test_batch_runner *runner) {
+  static const struct { const char *markdown, *html; } cases[] = {
+    // A lone `~` between letters or digits is a range.
+    {"3~4시, 5~6시", "3~4시, 5~6시"},
+    {"월~금, 토~일", "월~금, 토~일"},
+    {"~취소~, ~~3~4시~~은", "<del>취소</del>, <del>3~4시</del>은"},
+  };
+
+  for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+    cmark_parser *parser = cmark_parser_new(CMARK_OPT_CJK_FRIENDLY_EMPHASIS);
+    cmark_parser_attach_syntax_extension(parser, cmark_find_syntax_extension("strikethrough"));
+    cmark_parser_attach_syntax_extension(parser, cmark_find_syntax_extension("autolink"));
+    cmark_parser_feed(parser, cases[i].markdown, strlen(cases[i].markdown));
+    cmark_node *doc = cmark_parser_finish(parser);
+    char *html = cmark_render_html(doc, CMARK_OPT_DEFAULT, NULL);
+    char expected[1024];
+    snprintf(expected, sizeof(expected), "<p>%s</p>\n", cases[i].html);
+    STR_EQ(runner, html, expected, "%s", cases[i].markdown);
+    free(html);
+    cmark_node_free(doc);
+    cmark_parser_free(parser);
+  }
+}
+
 int main() {
   int retval;
   test_batch_runner *runner = test_batch_runner_new();
@@ -1734,6 +1758,7 @@ int main() {
   strikethrough_multiline_sourcepos(runner);
   text_runs_sourcepos(runner);
   punctuation_beside_delimiters(runner);
+  cjk_friendly_extensions(runner);
   table_spans(runner);
 
   test_print_summary(runner);
